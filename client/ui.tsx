@@ -12,7 +12,7 @@ export type Refresh=(area:string)=>number;
 export const classes=(...values:(string|false|undefined|null)[])=>values.filter(Boolean).join(' ');
 export function Brand({admin=false,network='NIGHT CITY NET'}:{admin?:boolean;network?:string}){
   return <div className="brand"><span className="brand-icon">{admin?<Radio size={23}/>:<Cpu size={23}/>}</span>
-    <span>{admin?'NETWATCH':network}</span><small>v1.0</small></div>;
+    <span>{admin?'NETWATCH':network}</span><small>v1.1</small></div>;
 }
 export function Action({children,variant='outline',className,...props}:ButtonHTMLAttributes<HTMLButtonElement>&{variant?:'outline'|'primary'|'danger'|'ghost'}){
   return <button type="button" {...props} className={classes('action',variant,className)}>{children}</button>;

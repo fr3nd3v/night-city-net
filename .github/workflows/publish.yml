@@ -1,0 +1,57 @@
+name: Publish NIGHT CITY NET
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://npm.pkg.github.com
+      - run: npm ci && npm run typecheck && npm test && npm run build
+      - name: Prepare Windows ZIP
+        run: |
+          version=$(node -p "require('./package.json').version")
+          zip -q -r "/tmp/night-city-net-$version.zip" README.md REPORT.md *.bat .env.example package*.json tsconfig*.json *.config.* client server shared tests dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if ! gh release view "v$version" >/dev/null 2>&1; then
+            gh release create "v$version" --target "$GITHUB_SHA" --title "NIGHT CITY NET $version" --notes "Готовая сборка. Установите Node.js 24 LTS, запустите install.bat, затем start.bat."
+          fi
+          gh release upload "v$version" "/tmp/night-city-net-$version.zip" --clobber
+      - name: Publish GitHub npm package
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          stage=$(mktemp -d)
+          cp -r dist README.md "$stage/"
+          node - "$stage" <<'JS'
+          const fs = require('node:fs');
+          const project = require('./package.json');
+          fs.writeFileSync(process.argv[2] + '/package.json', JSON.stringify({
+            name: '@fr3nd3v/night-city-net',
+            version: project.version,
+            description: 'NIGHT CITY NET local role-playing game server',
+            repository: 'https://github.com/fr3nd3v/night-city-net.git',
+            type: 'module',
+            main: './dist/server/index.js',
+            engines: project.engines,
+            dependencies: project.dependencies
+          }, null, 2));
+          JS
+          cd "$stage"
+          if ! npm view "@fr3nd3v/night-city-net@$(node -p 'require("./package.json").version')" version --registry=https://npm.pkg.github.com; then
+            npm publish --registry=https://npm.pkg.github.com
+          fi
